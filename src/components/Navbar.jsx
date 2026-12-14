@@ -1,24 +1,39 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 export default function Navbar({ fullName }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [user, setUser] = useState(() =>
+    JSON.parse(localStorage.getItem("user") || "null")
+  );
   const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const [prevLocationKey, setPrevLocationKey] = useState(pathname + hash);
 
-  // Automatically close mobile menu on route / hash change without setState in useEffect
   if (prevLocationKey !== pathname + hash) {
     setPrevLocationKey(pathname + hash);
     setIsOpen(false);
   }
 
+  useEffect(() => {
+    const syncAuth = () => {
+      setUser(JSON.parse(localStorage.getItem("user") || "null"));
+    };
+    window.addEventListener("authChange", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("authChange", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
+
   const isHomeActive = pathname === "/" && !hash;
   const isPostsActive = pathname === "/posts";
   const isEmployeesActive = pathname === "/employees";
+  const isAuthActive = pathname === "/auth";
   const isProjectsActive = pathname === "/" && hash === "#projects";
   const isContactActive = pathname === "/" && hash === "#contact";
 
-  // Close mobile menu on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
@@ -29,7 +44,6 @@ export default function Navbar({ fullName }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Close mobile menu if window is resized beyond mobile breakpoint
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth > 720) {
@@ -40,7 +54,6 @@ export default function Navbar({ fullName }) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Prevent background scrolling when mobile menu is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -55,6 +68,14 @@ export default function Navbar({ fullName }) {
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const closeMenu = () => setIsOpen(false);
 
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setUser(null);
+    closeMenu();
+    navigate("/auth");
+  };
+
   return (
     <nav className="navbar">
       <div className="container nav-inner">
@@ -62,7 +83,6 @@ export default function Navbar({ fullName }) {
           {fullName}
         </Link>
 
-        {/* Mobile menu toggle button */}
         <button
           type="button"
           className={`nav-toggle ${isOpen ? "active" : ""}`}
@@ -76,7 +96,6 @@ export default function Navbar({ fullName }) {
           <span className="nav-toggle-bar"></span>
         </button>
 
-        {/* Navigation list (Desktop + Mobile overlay) */}
         <div
           id="nav-menu"
           className={`nav-menu-wrapper ${isOpen ? "nav-menu-open" : ""}`}
@@ -130,6 +149,27 @@ export default function Navbar({ fullName }) {
                 კონტაქტი
               </Link>
             </li>
+            {user ? (
+              <li>
+                <button
+                  type="button"
+                  className="nav-logout-btn"
+                  onClick={handleLogout}
+                >
+                  გასვლა ({user.firstName})
+                </button>
+              </li>
+            ) : (
+              <li>
+                <Link
+                  to="/auth"
+                  className={isAuthActive ? "nav-active" : ""}
+                  onClick={closeMenu}
+                >
+                  შესვლა / რეგისტრაცია
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
       </div>
